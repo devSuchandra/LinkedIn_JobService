@@ -78,4 +78,31 @@ public class SavedJobService {
         }
         log.info("User: {} saved job with ID: {}", callerId, jobId);
     }
+
+    @Transactional
+    public void unsaveJob(Long jobId, Long callerId){
+        if (jobId == null || jobId <= 0) {
+            throw new BadRequestException("Job ID must be greater than 0.");
+        }
+        if (callerId == null || callerId <= 0) {
+            throw new BadRequestException("User ID must be greater than 0.");
+        }
+
+        SavedJob savedJob;
+        try {
+            savedJob = savedJobRepository.findByUserIdAndJobId(callerId, jobId)
+                    .orElseThrow(() -> new BadRequestException("This job is not saved"));
+        } catch (DataAccessException ex) {
+            log.error("Failed to find saved job {} for user {}", jobId, callerId, ex);
+            throw ex;
+        }
+
+        try {
+            savedJobRepository.delete(savedJob);
+        } catch (DataAccessException ex) {
+            log.error("Failed to unsave job {} for user {}", jobId, callerId, ex);
+            throw ex;
+        }
+        log.info("User: {} unsaved job: {}", callerId, jobId);
+    }
 }
