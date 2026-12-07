@@ -1,6 +1,9 @@
 package com.CodingShuttle.JobService.Controller;
 
+import com.CodingShuttle.JobService.Dto.JobDto;
+import com.CodingShuttle.JobService.Dto.PageResponse;
 import com.CodingShuttle.JobService.Security.JwtAuthFilter;
+import com.CodingShuttle.JobService.Service.PageRequestBuilder;
 import com.CodingShuttle.JobService.Service.SavedJobService;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +36,13 @@ public class SavedJobController {
             @Positive(message = "User ID must be greater than 0.") Long callerId) {
         savedJobService.unsaveJob(jobId, callerId);
         return ResponseEntity.noContent().build();
+    }
+
+    public ResponseEntity<PageResponse<JobDto>> getsavedJobs(
+            @RequestAttribute(JwtAuthFilter.USER_ID_ATTRIBUTE) Long callerId,
+            @RequestParam(defaultValue = "" + PageRequestBuilder.DEFAULT_PAGE) int page,
+            @RequestParam(defaultValue = "" + PageRequestBuilder.DEFAULT_SIZE) int size){
+        return ResponseEntity.ok((savedJobService.getSavedJobs(callerId,page,size)));
     }
 
 
