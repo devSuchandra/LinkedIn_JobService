@@ -1,0 +1,131 @@
+package com.CodingShuttle.JobService.Service;
+
+import com.CodingShuttle.JobService.Dto.JobApplicationDetailDto;
+import com.CodingShuttle.JobService.Dto.JobApplicationRequestDto;
+import com.CodingShuttle.JobService.Dto.StatusHistoryDto;
+import com.CodingShuttle.JobService.Entity.ApplicationStatusHistory;
+import com.CodingShuttle.JobService.Entity.Enum.ApplicationStatus;
+import com.CodingShuttle.JobService.Entity.Job;
+import com.CodingShuttle.JobService.Entity.JobApplication;
+import com.CodingShuttle.JobService.Exception.BadRequestException;
+import com.CodingShuttle.JobService.Exception.ResourceNotFoundException;
+import com.CodingShuttle.JobService.Repository.ApplicationStatusHistoryRepository;
+import com.CodingShuttle.JobService.Repository.JobApplicationRepository;
+import com.CodingShuttle.JobService.Repository.JobRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.modelmapper.ModelMapper;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class JobApplicationService {
+    private final JobApplicationRepository jobApplicationRepository;
+    private final ApplicationStatusHistoryRepository statusHistoryRepository;
+    private final JobRepository jobRepository;
+    private final ModelMapper modelMapper;
+
+    public JobApplicationDetailDto apply(Long jobId, JobApplicationRequestDto request, Long callerId){
+        if (jobId == null || jobId <= 0) {
+            throw new BadRequestException("Job ID must be greater than 0.");
+        }
+        if (callerId == null || callerId <= 0) {
+            throw new BadRequestException("User ID must be greater than 0.");
+        }
+        Job job = requireJob(jobId);
+        LocalDateTime now = LocalDateTime.now();
+
+        if (job.getRecruiterId().equals(callerId)){
+            throw new BadRequestException("You can not apply to a job you posted");
+        }
+        if(!job.isAcceptingApplications(now)){
+            throw new BadRequestException("This job is no longer accepting applications");
+        }
+        boolean alreadyApplied;
+        try {
+            alreadyApplied = jobApplicationRepository.existsByJobIdAndApplicantId(jobId, callerId);
+        } catch (DataAccessException ex) {
+            log.error("Failed to check existing application for user {} on job {}", callerId, jobId, ex);
+            throw ex;
+        }
+        if(alreadyApplied){
+            throw new BadRequestException("You have already applied to this job.");
+        }
+        JobApplication application = new JobApplication();
+        application.setJobId(jobId);
+        application.setApplicantId(callerId);
+        application.setApplicationStatus(ApplicationStatus.APPLIED);
+        application.setResumeUrl(blankToNull(request == null ? null : request.getResumeUrl()));
+        application.setCoverLetter(blankToNull(request == null ? null : request.getCoverLetter()));
+
+        JobApplication saved;
+        try{
+            saved = jobApplicationRepository.saveAndFlush(application);
+        }catch (DataIntegrityViolationException ex){
+            throw new BadRequestException("You have already applied to this job.");
+        } catch (DataAccessException ex) {
+            log.error("Failed to save application for user {} on job {}", callerId, jobId, ex);
+            throw ex;
+        }
+        recordStatusChange(saved.getId(), null, ApplicationStatus.APPLIED, callerId,saved.getAppliedAt() != null ? saved.getAppliedAt() : now);
+
+        log.info("User {} applied to job {} (application {})", callerId, jobId, saved.getId());
+        return toDetailDto(saved);
+    }
+
+    private static String blankToNull(String value) {
+        if(value == null) return null;
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+    private Job requireJob(Long jobId){
+        try {
+            return jobRepository.findById(jobId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Job not found with id: " + jobId));
+        } catch (DataAccessException ex) {
+            log.error("Failed to retrieve job with ID: {}", jobId, ex);
+            throw ex;
+        }
+    }
+    private void recordStatusChange(Long applicationId,
+                                    ApplicationStatus previousStatus,
+                                    ApplicationStatus newStatus,
+                                    Long changedByUserId,
+                                    LocalDateTime changedAt){
+        ApplicationStatusHistory history = new ApplicationStatusHistory();
+        history.setJobApplicationId(applicationId);
+        history.setPreviousStatus(previousStatus);
+        history.setNewStatus(newStatus);
+        history.setChangedAt(changedAt);
+        try {
+            statusHistoryRepository.save(history);
+        } catch (DataAccessException ex) {
+            log.error("Failed to record status change for application {}", applicationId, ex);
+            throw ex;
+        }
+    }
+    private JobApplicationDetailDto toDetailDto(JobApplication application){
+        JobApplicationDetailDto dto = modelMapper.map(application,JobApplicationDetailDto.class);
+        List<StatusHistoryDto> history;
+        try {
+            history = statusHistoryRepository
+                    .findByJobApplicationIdOrderByChangedAtAscIdAsc(application.getId())
+                    .stream()
+                    .map(entry -> modelMapper.map(entry, StatusHistoryDto.class))
+                    .toList();
+        } catch (DataAccessException ex) {
+            log.error("Failed to load status history for application {}", application.getId(), ex);
+            throw ex;
+        }
+
+        dto.setStatusHistory(history);
+        return dto;
+    }
+
+}
