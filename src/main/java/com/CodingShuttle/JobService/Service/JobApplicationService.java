@@ -86,11 +86,20 @@ public class JobApplicationService {
                                                              List<ApplicationStatus> statuses,
                                                              int page,
                                                              int size){
+        if (callerId == null || callerId <= 0) {
+            throw new BadRequestException("User ID must be greater than 0.");
+        }
         PageRequest pageRequest = PageRequestBuilder.of(page, size,
                 Sort.by(Sort.Order.desc("appliedAt"),Sort.Order.desc("id")));
-        Page<JobApplication> applications = (statuses == null || statuses.isEmpty())
-                ? jobApplicationRepository.findByApplicantId(callerId, pageRequest)
-                : jobApplicationRepository.findByApplicantIdAndApplicationStatusIn(callerId, statuses, pageRequest);
+        Page<JobApplication> applications;
+        try {
+            applications = (statuses == null || statuses.isEmpty())
+                    ? jobApplicationRepository.findByApplicantId(callerId, pageRequest)
+                    : jobApplicationRepository.findByApplicantIdAndApplicationStatusIn(callerId, statuses, pageRequest);
+        } catch (DataAccessException ex) {
+            log.error("Failed to load applications for user {}", callerId, ex);
+            throw ex;
+        }
         return PageResponse.of(applications, this::toSummaryDto);
     }
     private JobApplicationDto toSummaryDto(JobApplication application){
