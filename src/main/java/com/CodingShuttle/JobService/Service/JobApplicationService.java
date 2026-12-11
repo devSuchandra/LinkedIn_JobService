@@ -1,8 +1,6 @@
 package com.CodingShuttle.JobService.Service;
 
-import com.CodingShuttle.JobService.Dto.JobApplicationDetailDto;
-import com.CodingShuttle.JobService.Dto.JobApplicationRequestDto;
-import com.CodingShuttle.JobService.Dto.StatusHistoryDto;
+import com.CodingShuttle.JobService.Dto.*;
 import com.CodingShuttle.JobService.Entity.ApplicationStatusHistory;
 import com.CodingShuttle.JobService.Entity.Enum.ApplicationStatus;
 import com.CodingShuttle.JobService.Entity.Job;
@@ -17,7 +15,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -77,6 +79,22 @@ public class JobApplicationService {
 
         log.info("User {} applied to job {} (application {})", callerId, jobId, saved.getId());
         return toDetailDto(saved);
+    }
+
+    @Transactional
+    public PageResponse<JobApplicationDto> getMyApplications(Long callerId,
+                                                             List<ApplicationStatus> statuses,
+                                                             int page,
+                                                             int size){
+        PageRequest pageRequest = PageRequestBuilder.of(page, size,
+                Sort.by(Sort.Order.desc("appliedAt"),Sort.Order.desc("id")));
+        Page<JobApplication> applications = (statuses == null || statuses.isEmpty())
+                ? jobApplicationRepository.findByApplicantId(callerId, pageRequest)
+                : jobApplicationRepository.findByApplicantIdAndApplicationStatusIn(callerId, statuses, pageRequest);
+        return PageResponse.of(applications, this::toSummaryDto);
+    }
+    private JobApplicationDto toSummaryDto(JobApplication application){
+        return modelMapper.map(application, JobApplicationDto.class);
     }
 
     private static String blankToNull(String value) {
