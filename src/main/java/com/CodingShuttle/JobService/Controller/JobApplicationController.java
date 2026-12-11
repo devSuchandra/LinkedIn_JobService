@@ -9,9 +9,13 @@ import com.CodingShuttle.JobService.Security.JwtAuthFilter;
 import com.CodingShuttle.JobService.Service.JobApplicationService;
 import com.CodingShuttle.JobService.Service.PageRequestBuilder;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -19,6 +23,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/application")
 @RequiredArgsConstructor
+@Validated
 public class JobApplicationController {
     private final JobApplicationService jobApplicationService;
 
@@ -31,11 +36,16 @@ public class JobApplicationController {
         return new ResponseEntity<>(created, HttpStatus.CREATED);
     }
 
+    @GetMapping("/my")
     public ResponseEntity<PageResponse<JobApplicationDto>> getMyApplications(
-            @RequestAttribute(JwtAuthFilter.USER_ID_ATTRIBUTE) Long callerId,
+            @RequestAttribute(JwtAuthFilter.USER_ID_ATTRIBUTE)
+            @Positive(message = "User ID must be greater than 0.") Long callerId,
             @RequestParam(required = false)List<ApplicationStatus> status,
-            @RequestParam(defaultValue = ""+ PageRequestBuilder.DEFAULT_PAGE) int page,
-            @RequestParam(defaultValue = ""+ PageRequestBuilder.DEFAULT_SIZE) int size){
+            @RequestParam(defaultValue = ""+ PageRequestBuilder.DEFAULT_PAGE)
+            @Min(value = 0, message = "Page must be greater than or equal to 0.") int page,
+            @RequestParam(defaultValue = ""+ PageRequestBuilder.DEFAULT_SIZE)
+            @Min(value = 1, message = "Size must be at least 1.")
+            @Max(value = PageRequestBuilder.MAX_SIZE, message = "Size must be at most " + PageRequestBuilder.MAX_SIZE + ".") int size){
          return ResponseEntity.ok(jobApplicationService.getMyApplications(callerId,status,page,size));
     }
 
