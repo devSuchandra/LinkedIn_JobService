@@ -19,6 +19,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.ProblemDetail;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -116,6 +117,25 @@ public class JobApplicationService {
         }
         return toDetailDto(application);
     }
+
+    @Transactional(readOnly = true)
+    public PageResponse<JobApplicationDto> getApplicationsForJob(Long jobId, Long callerId, int page, int size){
+        Job job = requireJob(jobId);
+        if(!job.getRecruiterId().equals(callerId)){
+            throw new ForbiddenException("You are not allowed to view applications for this job.");
+        }
+        PageRequest pageRequest = PageRequestBuilder.of(page, size,
+                Sort.by(Sort.Order.desc("appliedAt"),Sort.Order.desc("id")));
+        Page<JobApplication> applications;
+        try {
+            applications = jobApplicationRepository.findByJobId(jobId, pageRequest);
+        } catch (DataAccessException ex) {
+            log.error("Failed to load applications for job {}", jobId, ex);
+            throw ex;
+        }
+        return PageResponse.of(applications, this::toSummaryDto);
+    }
+
 
     private JobApplication requireApplication(Long applicationId){
         try {

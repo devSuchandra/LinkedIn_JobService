@@ -15,4 +15,6 @@ public interface JobApplicationRepository extends JpaRepository<JobApplication, 
     Page<JobApplication> findByApplicantId(Long applicantId, Pageable pageable);
 
     Page<JobApplication> findByApplicantIdAndApplicationStatusIn(Long applicantId, Collection<ApplicationStatus> statuses, Pageable pageable);
+
+    Page<JobApplication> findByJobId(Long jobId, Pageable pageable);
 }
