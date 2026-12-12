@@ -49,4 +49,13 @@ public class JobApplicationController {
          return ResponseEntity.ok(jobApplicationService.getMyApplications(callerId,status,page,size));
     }
 
+    @GetMapping("/{applicationId}")
+    public ResponseEntity<JobApplicationDetailDto> getApplicationById(
+            @PathVariable Long applicationId,
+            @RequestAttribute(JwtAuthFilter.USER_ID_ATTRIBUTE) Long callerId){
+        return ResponseEntity.ok(jobApplicationService.getApplicationById(applicationId, callerId));
+    }
+
+
+
 }
