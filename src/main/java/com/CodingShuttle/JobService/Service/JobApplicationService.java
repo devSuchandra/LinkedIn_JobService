@@ -10,6 +10,7 @@ import com.CodingShuttle.JobService.Exception.ResourceNotFoundException;
 import com.CodingShuttle.JobService.Repository.ApplicationStatusHistoryRepository;
 import com.CodingShuttle.JobService.Repository.JobApplicationRepository;
 import com.CodingShuttle.JobService.Repository.JobRepository;
+import jakarta.ws.rs.ForbiddenException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
@@ -102,6 +103,30 @@ public class JobApplicationService {
         }
         return PageResponse.of(applications, this::toSummaryDto);
     }
+
+    @Transactional(readOnly = true)
+    public JobApplicationDetailDto getApplicationById(Long applicationId, Long callerId){
+        JobApplication application = requireApplication(applicationId);
+        Job job = requireJob(application.getJobId());
+        boolean isApplicant = application.getApplicantId().equals(callerId);
+        boolean isOwingRecruiter = job.getRecruiterId().equals(callerId);
+
+        if(!isApplicant && !isOwingRecruiter){
+            throw new ForbiddenException("You are not allowed to view this application.");
+        }
+        return toDetailDto(application);
+    }
+
+    private JobApplication requireApplication(Long applicationId){
+        try {
+            return jobApplicationRepository.findById(applicationId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Application not found with id: " + applicationId));
+        } catch (DataAccessException ex) {
+            log.error("Failed to retrieve application with ID: {}", applicationId, ex);
+            throw ex;
+        }
+    }
+
     private JobApplicationDto toSummaryDto(JobApplication application){
         return modelMapper.map(application, JobApplicationDto.class);
     }
