@@ -56,6 +56,18 @@ public class JobApplicationController {
         return ResponseEntity.ok(jobApplicationService.getApplicationById(applicationId, callerId));
     }
 
+    @GetMapping("/jobs/{jobId}")
+    public ResponseEntity<PageResponse<JobApplicationDto>> getApplicationForJob(
+            @PathVariable @Positive(message = "Job ID must be greater than 0.") Long jobId,
+            @RequestAttribute(JwtAuthFilter.USER_ID_ATTRIBUTE)
+            @Positive(message = "User ID must be greater than 0.") Long callerId,
+            @RequestParam(defaultValue = "" + PageRequestBuilder.DEFAULT_PAGE)
+            @Min(value = 0, message = "Page must be greater than or equal to 0.") int page,
+            @RequestParam(defaultValue = "" + PageRequestBuilder.DEFAULT_SIZE)
+            @Min(value = 1, message = "Size must be at least 1.")
+            @Max(value = PageRequestBuilder.MAX_SIZE, message = "Size must be at most " + PageRequestBuilder.MAX_SIZE + ".") int size) {
+        return ResponseEntity.ok(jobApplicationService.getApplicationsForJob(jobId, callerId, page, size));
+    }
 
 
 }
