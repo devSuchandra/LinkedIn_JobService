@@ -3,6 +3,7 @@ package com.CodingShuttle.JobService.Controller;
 import com.CodingShuttle.JobService.Dto.JobApplicationDetailDto;
 import com.CodingShuttle.JobService.Dto.JobApplicationDto;
 import com.CodingShuttle.JobService.Dto.JobApplicationRequestDto;
+import com.CodingShuttle.JobService.Dto.ApplicationStatusUpdateRequestDto;
 import com.CodingShuttle.JobService.Dto.PageResponse;
 import com.CodingShuttle.JobService.Entity.Enum.ApplicationStatus;
 import com.CodingShuttle.JobService.Security.JwtAuthFilter;
@@ -68,6 +69,15 @@ public class JobApplicationController {
             @Max(value = PageRequestBuilder.MAX_SIZE, message = "Size must be at most " + PageRequestBuilder.MAX_SIZE + ".") int size) {
         return ResponseEntity.ok(jobApplicationService.getApplicationsForJob(jobId, callerId, page, size));
     }
+    @PatchMapping("/{applicationId}/status")
+    public ResponseEntity<JobApplicationDetailDto> updateStatus(
+            @PathVariable @Positive(message = "Application ID must be greater than 0.") Long applicationId,
+            @Valid @RequestBody ApplicationStatusUpdateRequestDto request,
+            @RequestAttribute(JwtAuthFilter.USER_ID_ATTRIBUTE)
+            @Positive(message = "User ID must be greater than 0.") Long callerId) {
+        return ResponseEntity.ok(jobApplicationService.updateStatus(applicationId, request.getStatus(), callerId));
+    }
+
 
 
 }
