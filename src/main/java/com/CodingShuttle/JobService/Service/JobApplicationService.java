@@ -136,6 +136,57 @@ public class JobApplicationService {
         return PageResponse.of(applications, this::toSummaryDto);
     }
 
+    @Transactional
+    public JobApplicationDetailDto updateStatus(Long applicationId,
+                                                ApplicationStatus newStatus,
+                                                Long callerId){
+        if (applicationId == null || applicationId <= 0) {
+            throw new BadRequestException("Application ID must be greater than 0.");
+        }
+        if (newStatus == null) {
+            throw new BadRequestException("Status must not be null.");
+        }
+        if (callerId == null || callerId <= 0) {
+            throw new BadRequestException("User ID must be greater than 0.");
+        }
+        JobApplication application = requireApplication(applicationId);
+        Job job = requireJob(application.getJobId());
+        if(!job.getRecruiterId().equals(callerId)){
+            throw new ForbiddenException("You are not allowed to update the status of this application.");
+        }
+        if(!newStatus.isRecruiterAssignable()){
+            throw new BadRequestException("Invalid status. Only UNDER_REVIEW, SHORTLISTED, INTERVIEW, OFFERED, REJECTED can be assigned by recruiter.");
+        }
+        return transitionTo(application, newStatus, callerId);
+    }
+
+    private JobApplicationDetailDto transitionTo(JobApplication application,
+                                                 ApplicationStatus newStatus,
+                                                 Long callerId){
+        ApplicationStatus currentStatus = application.getApplicationStatus();
+        if (currentStatus.isTerminal()){
+            throw new BadRequestException("This application is already" + currentStatus + "and cannot change");
+        }
+        if(currentStatus == newStatus){
+            throw new BadRequestException("The application is already" + newStatus + ".");
+        }
+        application.setApplicationStatus(newStatus);
+
+        JobApplication saved;
+        try {
+            saved = jobApplicationRepository.saveAndFlush(application);
+        } catch (DataAccessException ex) {
+            log.error("Failed to update status for application {}", application.getId(), ex);
+            throw ex;
+        }
+
+        LocalDateTime changedAt = saved.getUpdatedAt() != null ? saved.getUpdatedAt() : LocalDateTime.now();
+        recordStatusChange(saved.getId(), currentStatus, newStatus,callerId, changedAt);
+
+        log.info("Application {} moved {} -> {} by user {}",saved.getId(), currentStatus, newStatus, callerId);
+        return toDetailDto(saved);
+    }
+
 
     private JobApplication requireApplication(Long applicationId){
         try {
