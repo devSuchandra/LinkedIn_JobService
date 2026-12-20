@@ -160,6 +160,22 @@ public class JobApplicationService {
         return transitionTo(application, newStatus, callerId);
     }
 
+    @Transactional
+    public JobApplicationDetailDto withdraw(Long applicationId, Long callerId) {
+        if (applicationId == null || applicationId <= 0) {
+            throw new BadRequestException("Application ID must be greater than 0.");
+        }
+        if (callerId == null || callerId <= 0) {
+            throw new BadRequestException("User ID must be greater than 0.");
+        }
+        JobApplication application = requireApplication(applicationId);
+
+        if(!application.getApplicantId().equals(callerId)){
+            throw new ForbiddenException("You are not allowed to withdraw this application.");
+        }
+        return transitionTo(application, ApplicationStatus.WITHDRAWN, callerId);
+    }
+
     private JobApplicationDetailDto transitionTo(JobApplication application,
                                                  ApplicationStatus newStatus,
                                                  Long callerId){
@@ -250,5 +266,4 @@ public class JobApplicationService {
         dto.setStatusHistory(history);
         return dto;
     }
-
 }
