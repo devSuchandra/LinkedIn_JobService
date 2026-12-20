@@ -77,7 +77,11 @@ public class JobApplicationController {
             @Positive(message = "User ID must be greater than 0.") Long callerId) {
         return ResponseEntity.ok(jobApplicationService.updateStatus(applicationId, request.getStatus(), callerId));
     }
-
-
-
+    @PatchMapping("/{applicationId}/withdraw")
+    public ResponseEntity<JobApplicationDetailDto> withdraw(
+            @PathVariable @Positive(message = "Application ID must be greater than 0.") Long applicationId,
+            @RequestAttribute(JwtAuthFilter.USER_ID_ATTRIBUTE)
+            @Positive(message = "User ID must be greater than 0.") Long callerId){
+        return ResponseEntity.ok(jobApplicationService.withdraw(applicationId, callerId));
+    }
 }
