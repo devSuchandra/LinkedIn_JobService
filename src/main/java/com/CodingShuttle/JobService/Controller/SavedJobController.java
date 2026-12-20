@@ -38,6 +38,7 @@ public class SavedJobController {
         return ResponseEntity.noContent().build();
     }
 
+    @GetMapping
     public ResponseEntity<PageResponse<JobDto>> getsavedJobs(
             @RequestAttribute(JwtAuthFilter.USER_ID_ATTRIBUTE) Long callerId,
             @RequestParam(defaultValue = "" + PageRequestBuilder.DEFAULT_PAGE) int page,
